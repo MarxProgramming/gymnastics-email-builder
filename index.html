@@ -86,28 +86,11 @@ footer{justify-content:flex-end}
   
 </head>
 <body>
-  <section id="access-gate" class="access-gate" aria-labelledby="access-title">
-    <div class="access-card">
-      <span class="brand-icon access-brand" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="3"></rect><path d="m4 7 8 6 8-6"></path></svg></span>
-      <p class="eyebrow">CLUB CODE MANAGER</p>
-      <h1 id="access-title">Club Code Manager</h1>
-
-      <form id="access-form" novalidate>
-        <label for="access-password">Password</label>
-        <div class="password-field"><input id="access-password" type="password" autocomplete="current-password" required aria-describedby="access-hint access-error"><button id="show-password" type="button" aria-label="Show password" aria-pressed="false">Show</button></div>
-        <p id="access-error" class="field-error" role="alert" hidden></p>
-        <button id="unlock-app" class="primary" type="submit">Open club manager <span aria-hidden="true">→</span></button>
-        <p id="access-hint" class="access-hint">This browser will remember you for 90 days.</p>
-      </form>
-      <p class="access-clubs">SWL Gymnastics · Fulham Gymnastics<br>Apex Gymnastics · Apex Dance Club</p>
-    </div>
-  </section>
-  <div id="app-shell" hidden inert aria-hidden="true">
+  <div id="app-shell">
   <header class="topbar">
     <a class="wordmark" href="#" aria-label="Club Code Manager home"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="3"></rect><path d="m4 7 8 6 8-6"></path></svg></span><span>Club Code Manager<small>SWL · Fulham · Apex · Apex Dance</small></span></a>
-    <div class="topbar-actions"><a class="help-link" href="#how-to-use">How to use <span aria-hidden="true">↗</span></a><button id="lock-app" class="lock-button" type="button" title="Lock and forget this browser"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg><span>Lock</span></button></div>
+    <div class="topbar-actions"><a class="help-link" href="#how-to-use">How to use <span aria-hidden="true">↗</span></a></div>
   </header>
-  <p id="access-notice" class="access-notice" role="status" hidden></p>
   <main>
     <div class="workspace">
       <section class="editor panel" aria-labelledby="editor-title">
@@ -193,7 +176,7 @@ const ACCESS_STORAGE_KEY = 'club-email-builder-access-v1';
 const ACCESS_DURATION_MS = 90 * 24 * 60 * 60 * 1000;
 
 function isCorrectPassword(value) {
-  return typeof value === 'string' && value === 'Gymnast17500';
+  return typeof value === 'string' && false;
 }
 
 function isAccessRecordValid(record, now = Date.now()) {
@@ -3273,7 +3256,7 @@ function initManagementUI(deps = {}) {
   const backupPanel = mgElement('section', { className: 'panel mg-backups', 'aria-label': 'Configuration backups' }, [mgElement('h2', { text: 'Backups & another device' }), mgHelp('Download all saved club settings, website versions and email drafts together. Restore that file when you move to another browser or computer.'), mgButton('Download configuration backup', () => {
     try { mgDownload('club-code-settings-' + new Date().toISOString().slice(0, 10) + '.json', store.exportBackup(), 'application/json'); mgStatus(backupStatus, 'Configuration backup downloaded.'); }
     catch (error) { mgStatus(backupStatus, error.message, true); }
-  }, true), mgElement('hr'), mgField('Choose a backup to restore', backupFile), backupSummary, backupStatus, mgHelp('Drafts and settings are stored in this browser. The remembered password login is not included in backups.')]);
+  }, true), mgElement('hr'), mgField('Choose a backup to restore', backupFile), backupSummary, backupStatus, mgHelp('Drafts and settings are stored in this browser.')]);
   settingsMain.append(mgElement('div', { className: 'mg-intro' }, [mgElement('h1', { text: 'Club settings' })]), mgElement('div', { className: 'mg-selectors mg-single-selector' }, [mgField('Club', settingsClub)]), mgElement('div', { className: 'mg-settings-grid' }, [settingsEditor, backupPanel]));
 
   function centralInput(label, obj, key, type = 'text', options) {
@@ -3976,97 +3959,9 @@ try {
 restoreDraft(); saveDraft();
 
 
-// The password gate is a local convenience screen, not server authentication.
+// Open directly; retain browser storage for saved drafts and club settings.
 let accessStorage;
 try { accessStorage = window.localStorage; } catch { accessStorage = null; }
-let activeAccess = null;
-let accessTimer;
-let accessRemembered = false;
-
-function showAccessGate(message = '') {
-  activeAccess = null;
-  accessRemembered = false;
-  clearTimeout(accessTimer);
-  $('app-shell').hidden = true;
-  $('app-shell').inert = true;
-  $('app-shell').setAttribute('aria-hidden', 'true');
-  $('access-gate').hidden = false;
-  $('access-password').value = '';
-  $('access-password').type = 'password';
-  $('show-password').textContent = 'Show';
-  $('show-password').setAttribute('aria-label', 'Show password');
-  $('show-password').setAttribute('aria-pressed', 'false');
-  $('access-password').removeAttribute('aria-invalid');
-  $('access-error').hidden = !message;
-  $('access-error').textContent = message;
-  $('access-password').focus();
-}
-function scheduleAccessExpiry() {
-  clearTimeout(accessTimer);
-  if (!activeAccess) return;
-  // Browser timers have a 32-bit delay limit; re-check in bounded intervals.
-  const remaining = activeAccess.expiresAt - Date.now();
-  accessTimer = setTimeout(checkAccessExpiry, Math.max(0, Math.min(remaining, 24 * 60 * 60 * 1000)));
-}
-function openBuilder(record, remembered, focus = true) {
-  activeAccess = record;
-  accessRemembered = remembered;
-  $('access-password').value = '';
-  $('access-gate').hidden = true;
-  $('app-shell').hidden = false;
-  $('app-shell').inert = false;
-  $('app-shell').removeAttribute('aria-hidden');
-  $('access-notice').hidden = remembered;
-  $('access-notice').textContent = remembered ? '' : 'This browser could not remember your access. You can use the builder now; you’ll need the password again when you reopen it.';
-  scheduleAccessExpiry();
-  if (focus) $(emailMode === 'basic' ? 'subject' : 'term-season').focus();
-}
-function checkAccessExpiry() {
-  const result = reconcileAccess(accessStorage, activeAccess, accessRemembered);
-  if (result.record) {
-    // Adopt a valid login from another tab before evaluating an old expiry.
-    // This uses the stored timestamps as-is and never extends their lifetime.
-    openBuilder(result.record, result.remembered, false);
-  } else if (activeAccess) {
-    showAccessGate(result.reason === 'expired' ? 'Your 90 days have ended. Enter the password again to continue.' : 'This browser’s remembered access was cleared. Enter the password to continue.');
-  }
-}
-
-$('access-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  if (!isCorrectPassword($('access-password').value)) {
-    $('access-error').textContent = 'That password doesn’t match. Please try again.';
-    $('access-error').hidden = false;
-    $('access-password').setAttribute('aria-invalid', 'true');
-    $('access-password').focus(); $('access-password').select();
-    return;
-  }
-  const result = rememberAccess(accessStorage);
-  openBuilder(result.record, result.remembered);
-});
-$('access-password').addEventListener('input', () => { $('access-error').hidden = true; $('access-password').removeAttribute('aria-invalid'); });
-$('show-password').addEventListener('click', () => {
-  const showing = $('access-password').type === 'password';
-  $('access-password').type = showing ? 'text' : 'password';
-  $('show-password').textContent = showing ? 'Hide' : 'Show';
-  $('show-password').setAttribute('aria-label', showing ? 'Hide password' : 'Show password');
-  $('show-password').setAttribute('aria-pressed', String(showing));
-  $('access-password').focus();
-});
-$('lock-app').addEventListener('click', () => {
-  const cleared = clearRememberedAccess(accessStorage);
-  const needsNotice = accessRemembered && !cleared;
-  showAccessGate(needsNotice ? 'Locked for this tab. Your browser could not forget saved access; clear this site’s browser data to forget it completely.' : '');
-});
-window.addEventListener('focus', checkAccessExpiry);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAccessExpiry(); });
-window.addEventListener('storage', (event) => {
-  // localStorage.clear() emits key=null; another tab may also refresh access.
-  if (event.key === null || event.key === ACCESS_STORAGE_KEY) checkAccessExpiry();
-});
-const rememberedAccess = readRememberedAccess(accessStorage);
-if (rememberedAccess) openBuilder(rememberedAccess, true, false);
-else showAccessGate();
 
 // Shared settings are applied only on an explicit action. The original editor
 // remains the owner of email drafts and its existing preview/send generation.
